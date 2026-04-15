@@ -1,0 +1,385 @@
+;; ---------------------------------------------------------------------------
+;; TallyPrime Release 6 - Advanced Salesman Management System
+;; ---------------------------------------------------------------------------
+;; Prerequisite:
+;;   1) Create Cost Category: Salesman
+;;   2) Create each salesman as Cost Centre under Salesman category
+;; ---------------------------------------------------------------------------
+
+[System: UDF]
+    SLSMCodeUDF          : String  : 1001
+    SLSMMobileUDF        : String  : 1002
+    SLSMEmailUDF         : String  : 1003
+    SLSMAreaUDF          : String  : 1004
+    SLSMActiveUDF        : Logical : 1005
+    SLSMTargetUDF        : Amount  : 1006
+    SLSMCommissionPctUDF : Number  : 1007
+    VchSalesmanUDF       : String  : 1011
+
+;; ---------------------------------------------------------------------------
+;; Gateway menu entry + system menu
+;; ---------------------------------------------------------------------------
+
+[#Menu: Gateway of Tally]
+    Add : Item : Before : @@LocQuit : "Salesman System" : Display : Salesman System Menu
+
+[Report: Salesman System Menu]
+    Form  : Salesman System Menu Form
+    Title : "Salesman Management System"
+
+[Form: Salesman System Menu Form]
+    Width   : 60% Page
+    Height  : 40% Page
+    Part    : SMM Main Part
+    Button  : SMM Open Master Btn, SMM Open Analysis Btn
+
+[Part: SMM Main Part]
+    Line : SMM Line 1, SMM Line 2, SMM Line 3
+
+[Line: SMM Line 1]
+    Field : Medium Prompt
+    Local : Field : Medium Prompt : Set As : "F5: Salesman Master"
+
+[Line: SMM Line 2]
+    Field : Medium Prompt
+    Local : Field : Medium Prompt : Set As : "F6: Advanced Salesman Report"
+
+[Line: SMM Line 3]
+    Field : Medium Prompt
+    Local : Field : Medium Prompt : Set As : "Use Cost Category: Salesman"
+
+[Button: SMM Open Master Btn]
+    Key    : F5
+    Title  : "F5: Master"
+    Action : Display : Salesman Master Report
+
+[Button: SMM Open Analysis Btn]
+    Key    : F6
+    Title  : "F6: Report"
+    Action : Display : Salesman Advanced Report
+
+;; ---------------------------------------------------------------------------
+;; Master maintenance extension (Cost Category screen)
+;; ---------------------------------------------------------------------------
+
+[#Part: CC Cat Name]
+    Add : Line : At End : SLSM CC Extra Ln
+
+[Line: SLSM CC Extra Ln]
+    Field     : Medium Prompt, SLSM Code Fld, SLSM Mobile Fld, SLSM Email Fld, SLSM Area Fld, SLSM Target Fld, SLSM Comm Fld, SLSM Active Fld
+    Local     : Field : Medium Prompt : Set As : "Salesman Details"
+    Invisible : NOT @@IsSalesmanCategory
+
+[System: Formula]
+    IsSalesmanCategory : $$Upper:$Name = "SALESMAN"
+
+[Field: SLSM Code Fld]
+    Use     : Name Field
+    Storage : SLSMCodeUDF
+    Width   : 10
+
+[Field: SLSM Mobile Fld]
+    Use     : Name Field
+    Storage : SLSMMobileUDF
+    Width   : 12
+
+[Field: SLSM Email Fld]
+    Use     : Name Field
+    Storage : SLSMEmailUDF
+    Width   : 20
+
+[Field: SLSM Area Fld]
+    Use     : Name Field
+    Storage : SLSMAreaUDF
+    Width   : 12
+
+[Field: SLSM Target Fld]
+    Use     : Amount Field
+    Storage : SLSMTargetUDF
+    Width   : 12
+
+[Field: SLSM Comm Fld]
+    Use     : Number Field
+    Storage : SLSMCommissionPctUDF
+    Width   : 8
+
+[Field: SLSM Active Fld]
+    Use     : Logical Field
+    Storage : SLSMActiveUDF
+    Set As  : Yes
+    Width   : 5
+
+;; ---------------------------------------------------------------------------
+;; Voucher tagging (Sales + Receipt)
+;; ---------------------------------------------------------------------------
+
+[#Part: VCH Narration]
+    Add : Line : After : VCH NarrPrompt : SLSM Vch Tag Ln
+
+[Line: SLSM Vch Tag Ln]
+    Field     : Medium Prompt, SLSM Vch Tag Fld
+    Local     : Field : Medium Prompt : Set As : "Salesman"
+    Invisible : NOT @@SLSMTaggableVoucher
+
+[Field: SLSM Vch Tag Fld]
+    Use        : Name Field
+    Storage    : VchSalesmanUDF
+    Table      : SLSM Active Name Tbl
+    Show Table : Always
+    Width      : 25
+    Invisible  : NOT @@SLSMTaggableVoucher
+
+[System: Formula]
+    SLSMTaggableVoucher : $$IsSales:$VoucherTypeName OR $$IsReceipt:$VoucherTypeName
+
+[Collection: SLSM Active Name Tbl]
+    Type       : CostCentre
+    Child Of   : "Salesman"
+    Belongs To : Yes
+    Fetch      : Name, SLSMActiveUDF
+    Filter     : SLSM Active CC Filter
+
+[System: Formula]
+    SLSM Active CC Filter : $$IsEmpty:$SLSMActiveUDF OR $SLSMActiveUDF
+
+;; Optional print in invoice
+[#Line: InvoiceTitle]
+    Add : Left Field : Before : VCH Narration Field : SLSM Invoice Field
+
+[Field: SLSM Invoice Field]
+    Use       : Name Field
+    Set As    : "Salesman : " + $VchSalesmanUDF
+    Invisible : $$IsEmpty:$VchSalesmanUDF
+
+;; ---------------------------------------------------------------------------
+;; Report 1 : Salesman Master Listing
+;; ---------------------------------------------------------------------------
+
+[Report: Salesman Master Report]
+    Form  : Salesman Master Form
+    Title : "Salesman Master"
+
+[Form: Salesman Master Form]
+    Width  : 100% Screen
+    Height : 100% Screen
+    Part   : Salesman Master Part
+
+[Part: Salesman Master Part]
+    Line    : SM Head Ln, SM Data Ln
+    Repeat  : SM Data Ln : Salesman Master Collection
+    Scroll  : Vertical
+
+[Line: SM Head Ln]
+    Field : SM H Name, SM H Code, SM H Mobile, SM H Email, SM H Area, SM H Target, SM H Comm, SM H Active
+    Local : Field : Default : Style : Small Bold
+
+[Field: SM H Name]
+    Use : Name Field
+    Set As : "Salesman"
+    Width : 20
+
+[Field: SM H Code]
+    Use : Name Field
+    Set As : "Code"
+    Width : 8
+
+[Field: SM H Mobile]
+    Use : Name Field
+    Set As : "Mobile"
+    Width : 12
+
+[Field: SM H Email]
+    Use : Name Field
+    Set As : "Email"
+    Width : 20
+
+[Field: SM H Area]
+    Use : Name Field
+    Set As : "Area"
+    Width : 10
+
+[Field: SM H Target]
+    Use : Name Field
+    Set As : "Target"
+    Width : 12
+
+[Field: SM H Comm]
+    Use : Name Field
+    Set As : "Comm %"
+    Width : 8
+
+[Field: SM H Active]
+    Use : Name Field
+    Set As : "Active"
+    Width : 8
+
+[Line: SM Data Ln]
+    Field : SM D Name, SM D Code, SM D Mobile, SM D Email, SM D Area, SM D Target, SM D Comm, SM D Active
+
+[Field: SM D Name]
+    Use : Name Field
+    Set As : $Name
+    Width : 20
+
+[Field: SM D Code]
+    Use : Name Field
+    Set As : $SLSMCodeUDF
+    Width : 8
+
+[Field: SM D Mobile]
+    Use : Name Field
+    Set As : $SLSMMobileUDF
+    Width : 12
+
+[Field: SM D Email]
+    Use : Name Field
+    Set As : $SLSMEmailUDF
+    Width : 20
+
+[Field: SM D Area]
+    Use : Name Field
+    Set As : $SLSMAreaUDF
+    Width : 10
+
+[Field: SM D Target]
+    Use : Amount Field
+    Set As : $SLSMTargetUDF
+    Width : 12
+
+[Field: SM D Comm]
+    Use : Number Field
+    Set As : $SLSMCommissionPctUDF
+    Width : 8
+
+[Field: SM D Active]
+    Use : Name Field
+    Set As : $$String:$SLSMActiveUDF
+    Width : 8
+
+[Collection: Salesman Master Collection]
+    Type       : CostCentre
+    Child Of   : "Salesman"
+    Belongs To : Yes
+    Fetch      : Name, SLSMCodeUDF, SLSMMobileUDF, SLSMEmailUDF, SLSMAreaUDF, SLSMTargetUDF, SLSMCommissionPctUDF, SLSMActiveUDF
+
+;; ---------------------------------------------------------------------------
+;; Report 2 : Advanced Salesman Report
+;; ---------------------------------------------------------------------------
+
+[Report: Salesman Advanced Report]
+    Form  : Salesman Advanced Form
+    Title : "Salesman Wise Sales & Collection (Advanced)"
+
+[Form: Salesman Advanced Form]
+    Width  : 100% Screen
+    Height : 100% Screen
+    Part   : SA Part
+
+[Part: SA Part]
+    Line   : SA Head Ln, SA Data Ln
+    Repeat : SA Data Ln : Salesman Master Collection
+    Scroll : Vertical
+
+[Line: SA Head Ln]
+    Field : SA H Name, SA H Sales, SA H Receipt, SA H Balance, SA H Target, SA H Achv, SA H Comm
+    Local : Field : Default : Style : Small Bold
+
+[Field: SA H Name]
+    Use : Name Field
+    Set As : "Salesman"
+    Width : 18
+
+[Field: SA H Sales]
+    Use : Name Field
+    Set As : "Sales"
+    Width : 14
+
+[Field: SA H Receipt]
+    Use : Name Field
+    Set As : "Receipt"
+    Width : 14
+
+[Field: SA H Balance]
+    Use : Name Field
+    Set As : "Balance"
+    Width : 14
+
+[Field: SA H Target]
+    Use : Name Field
+    Set As : "Target"
+    Width : 14
+
+[Field: SA H Achv]
+    Use : Name Field
+    Set As : "% Achv"
+    Width : 10
+
+[Field: SA H Comm]
+    Use : Name Field
+    Set As : "Commission"
+    Width : 14
+
+[Line: SA Data Ln]
+    Field : SA D Name, SA D Sales, SA D Receipt, SA D Balance, SA D Target, SA D Achv, SA D Comm
+
+[Field: SA D Name]
+    Use : Name Field
+    Set As : $Name
+    Width : 18
+
+[Field: SA D Sales]
+    Use : Amount Field
+    Set As : $$TotalSalesFor:$Name
+    Width : 14
+
+[Field: SA D Receipt]
+    Use : Amount Field
+    Set As : $$TotalReceiptFor:$Name
+    Width : 14
+
+[Field: SA D Balance]
+    Use : Amount Field
+    Set As : $$TotalSalesFor:$Name - $$TotalReceiptFor:$Name
+    Width : 14
+
+[Field: SA D Target]
+    Use : Amount Field
+    Set As : $SLSMTargetUDF
+    Width : 14
+
+[Field: SA D Achv]
+    Use : Number Field
+    Set As : $$Number:($$TotalSalesFor:$Name * 100) / $$Max:1:$SLSMTargetUDF
+    Width : 10
+
+[Field: SA D Comm]
+    Use : Amount Field
+    Set As : $$AsAmount:(($$TotalSalesFor:$Name * $SLSMCommissionPctUDF) / 100)
+    Width : 14
+
+;; ---------------------------------------------------------------------------
+;; Functions for totals
+;; ---------------------------------------------------------------------------
+
+[Function: TotalSalesFor]
+    Parameter : pSalesmanName : String
+    Variable  : vTotalSales   : Amount
+    001 : SET : vTotalSales : 0
+    010 : WALK COLLECTION : Voucher
+    020 : IF : $$IsSales:$VoucherTypeName AND ($VchSalesmanUDF = ##pSalesmanName)
+    030 : SET : vTotalSales : ##vTotalSales + $Amount
+    040 : END IF
+    050 : END WALK
+    060 : RETURN : ##vTotalSales
+
+[Function: TotalReceiptFor]
+    Parameter : pSalesmanName : String
+    Variable  : vTotalReceipt : Amount
+    001 : SET : vTotalReceipt : 0
+    010 : WALK COLLECTION : Voucher
+    020 : IF : $$IsReceipt:$VoucherTypeName AND ($VchSalesmanUDF = ##pSalesmanName)
+    030 : SET : vTotalReceipt : ##vTotalReceipt + $Amount
+    040 : END IF
+    050 : END WALK
+    060 : RETURN : ##vTotalReceipt
+
